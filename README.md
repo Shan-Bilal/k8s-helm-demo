@@ -110,6 +110,12 @@ kind delete cluster --name demo
 
 ## Possible improvements
 
-- GitHub Actions pipeline for `helm lint` and image builds
 - Push the image to a container registry (for example Azure Container Registry)
 - Deploy the same chart to AKS (see my Terraform AKS platform project)
+
+## Automated checks
+
+GitHub Actions lints and renders the full Helm chart, builds the Docker image,
+then installs it in a temporary kind cluster and tests the root and health
+endpoints. The runtime smoke test uses a single replica with ingress and
+autoscaling disabled. Use the local demo above to test those features.
