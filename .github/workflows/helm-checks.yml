@@ -1,0 +1,42 @@
+name: Helm checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Lint and render the full chart
+        run: |
+          helm lint charts/demo-app
+          helm template demo charts/demo-app > "$RUNNER_TEMP/demo-manifests.yaml"
+      - name: Build and load the Docker image
+        run: |
+          docker build -t demo-app:0.1.0 .
+          kind create cluster --name portfolio --wait 120s
+          kind load docker-image demo-app:0.1.0 --name portfolio
+      - name: Install chart and test HTTP endpoints
+        run: |
+          helm upgrade --install demo charts/demo-app --wait --timeout 120s \
+            --set autoscaling.enabled=false --set ingress.enabled=false --set replicaCount=1
+          kubectl port-forward --address 127.0.0.1 service/demo-demo-app 18000:80 &
+          pf=$!
+          trap 'kill "$pf" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:18000/health | jq -e '.status == "ok"'
+          curl --max-time 5 -fsS http://127.0.0.1:18000/ | jq -e '.message == "Hello from Kubernetes" and .version == "0.1.0"'
+      - name: Kubernetes diagnostics
+        if: failure()
+        run: |
+          kubectl get pods,svc,deploy -o wide || true
+          kubectl describe pods || true
