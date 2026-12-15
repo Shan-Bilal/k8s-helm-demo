@@ -36,19 +36,31 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: Trivy filesystem scan (dependencies, secrets, misconfig)
-        uses: aquasecurity/trivy-action@0.28.0
+      # SARIF reports all severities. The separate table scan enforces the CI policy.
+      - name: Write Trivy filesystem report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
+          ignore-unfixed: true
+          exit-code: "0"
+          format: sarif
+          output: trivy-fs.sarif
+      - name: Block HIGH or CRITICAL Trivy filesystem findings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          skip-setup-trivy: true
+          cache: false
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
-          format: sarif
-          output: trivy-fs.sarif
+          format: table
       - name: Upload SARIF
-        if: always()
+        if: always() && hashFiles('trivy-fs.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-fs.sarif
@@ -67,18 +79,29 @@ jobs:
           persist-credentials: false
       - name: Build image
         run: docker build -t demo-app:ci .
-      - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.28.0
+      # SARIF reports all severities. The separate table scan enforces the CI policy.
+      - name: Write Trivy image report
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
           image-ref: demo-app:ci
+          ignore-unfixed: true
+          exit-code: "0"
+          format: sarif
+          output: trivy-image.sarif
+      - name: Block HIGH or CRITICAL Trivy image findings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: demo-app:ci
+          skip-setup-trivy: true
+          cache: false
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
-          format: sarif
-          output: trivy-image.sarif
+          format: table
       - name: Upload SARIF
-        if: always()
+        if: always() && hashFiles('trivy-image.sarif') != ''
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-image.sarif
