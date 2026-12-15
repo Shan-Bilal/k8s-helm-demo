@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 # Apply Debian security fixes that may not yet be in the published base image.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
